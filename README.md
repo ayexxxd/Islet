@@ -33,11 +33,6 @@ bundled app, because the Automation permission text lives in `Info.plist`.
 - Adjustable open size and notch outline width in Settings.
 - Liquid Glass body on macOS 26 and later, switchable to solid black in Settings.
 
-## Permissions
-
-The first time a player is detected, macOS asks to let Islet control Spotify or Music.
-Allow it, or change it later in System Settings, Privacy and Security, Automation.
-
 ## Layout
 
     Sources/Islet/App        entry point, app delegate, menu bar item
