@@ -1,5 +1,7 @@
 # Islet
 
+<img src="Resources/AppIcon-1024.png" width="128" alt="Islet icon">
+
 A Dynamic Island for the Mac notch, written in Swift and SwiftUI. No dependencies.
 
 ## Build and run
@@ -22,10 +24,11 @@ bundled app, because the Automation permission text lives in `Info.plist`.
 - Header. Keep awake toggle, pin, settings.
 - Closed state. Artwork and animated bars beside the notch while music plays,
   and a small toast when the track changes.
-- Extras tab. Upcoming calendar events, a camera mirror, and quick actions (sleep display, dark mode, screen saver).
+- Extras tab. Upcoming calendar events, a camera mirror, and quick actions (sleep display, display settings, extend or mirror displays, and up to four custom links).
+- Works on external monitors too, with one island per display. Choose every display or the main one only in Settings.
 - Media extras. Shuffle and player volume. AirDrop straight from the shelf.
 - Global shortcuts. Control Option Space toggles the island, Control Option N starts a quick note, Control Option P opens Passwords.
-- Passwords shortcut. A key button in the header, in Quick actions and in the menu bar menu.
+- Passwords shortcut. A key button in the header and in the menu bar menu.
 - Every feature can be switched off in Settings, Features. Switched-off features are removed from the island, and empty tabs disappear.
 - Adjustable open size and notch outline width in Settings.
 - Liquid Glass body on macOS 26 and later, switchable to solid black in Settings.

@@ -4,7 +4,7 @@ import SwiftUI
 
 final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private var model: AppModel!
-    private var island: IslandWindowController!
+    private var islands: [IslandWindowController] = []
     private var statusItem: NSStatusItem?
     private var settingsWindow: NSWindow?
     private var bag = Set<AnyCancellable>()
@@ -13,10 +13,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         installMainMenu()
 
         model = AppModel()
-        island = IslandWindowController(model: model)
-        island.show()
+        model.openSettings = { [weak self] in self?.openSettings() }
+        rebuildIslands()
 
-        model.state.onOpenSettings = { [weak self] in self?.openSettings() }
+        // Plugging in, unplugging or rearranging displays rebuilds the islands.
+        NotificationCenter.default.publisher(for: NSApplication.didChangeScreenParametersNotification)
+            .debounce(for: .milliseconds(300), scheduler: RunLoop.main)
+            .sink { [weak self] _ in self?.rebuildIslands() }
+            .store(in: &bag)
+        model.settings.$displayChoice
+            .dropFirst()
+            .removeDuplicates()
+            .receive(on: RunLoop.main)
+            .sink { [weak self] _ in DispatchQueue.main.async { self?.rebuildIslands() } }
+            .store(in: &bag)
+
         model.settings.$showMenuBarIcon
             .receive(on: RunLoop.main)
             .sink { [weak self] visible in self?.setStatusItem(visible: visible) }
@@ -35,6 +46,28 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         model.start()
     }
 
+    // MARK: - Islands
+
+    private func rebuildIslands() {
+        islands.forEach { $0.close() }
+        islands.removeAll()
+
+        let screens = NSScreen.screens
+        let mainScreen = screens.first(where: { $0.notchSize != nil }) ?? screens.first
+        let targets = model.settings.displayChoice == .all ? screens : [mainScreen].compactMap { $0 }
+
+        for screen in targets {
+            let controller = IslandWindowController(model: model, screen: screen)
+            controller.show()
+            islands.append(controller)
+        }
+    }
+
+    /// The island on the display the pointer is on.
+    private var activeIsland: IslandWindowController? {
+        islands.first(where: { $0.hasPointer }) ?? islands.first
+    }
+
     /// Registers only the shortcuts whose features are switched on.
     private func updateHotKeys() {
         let center = HotKeyCenter.shared
@@ -44,18 +77,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
         // Control + Option + Space
         center.register(id: 1, keyCode: 49, modifiers: HotKeyCenter.controlOption) { [weak self] in
-            self?.island.toggleFromKeyboard()
+            self?.activeIsland?.toggleFromKeyboard()
         }
         // Control + Option + N
         if s.notesEnabled {
             center.register(id: 2, keyCode: 45, modifiers: HotKeyCenter.controlOption) { [weak self] in
-                self?.island.quickNote()
+                self?.activeIsland?.quickNote()
             }
         }
         // Control + Option + P
         if s.passwordsEnabled {
             center.register(id: 3, keyCode: 35, modifiers: HotKeyCenter.controlOption) { [weak self] in
-                self?.model.state.collapse()
+                self?.islands.forEach { $0.state.collapse() }
                 QuickActions.openPasswords()
             }
         }
@@ -88,8 +121,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 
     @objc private func toggleIsland() {
-        model.state.isPinned = true
-        model.state.expand()
+        guard let island = activeIsland else { return }
+        island.state.isPinned = true
+        island.state.expand()
     }
 
     @objc private func openPasswords() {
@@ -120,7 +154,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             window.center()
             settingsWindow = window
         }
-        model.state.collapse()
+        islands.forEach { $0.state.collapse() }
         NSApp.activate(ignoringOtherApps: true)
         settingsWindow?.makeKeyAndOrderFront(nil)
     }

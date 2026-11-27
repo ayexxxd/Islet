@@ -62,6 +62,8 @@ final class IslandWindowController {
     static let canvas = CGSize(width: 920, height: 440)
 
     private let model: AppModel
+    let screen: NSScreen
+    let state: IslandState
     private let panel: IslandPanel
     private var monitors: [Any] = []
     private var bag = Set<AnyCancellable>()
@@ -69,15 +71,17 @@ final class IslandWindowController {
     private var collapseWork: DispatchWorkItem?
     private var safetyTimer: Timer?
 
-    private var state: IslandState { model.state }
     private var settings: AppSettings { model.settings }
 
-    init(model: AppModel) {
+    init(model: AppModel, screen: NSScreen) {
         self.model = model
+        self.screen = screen
+        self.state = model.makeState()
         panel = IslandPanel(contentRect: NSRect(origin: .zero, size: Self.canvas))
 
         let root = IslandRootView()
-            .environmentObject(model.state)
+            .environmentObject(state)
+            .environmentObject(model.displays)
             .environmentObject(model.settings)
             .environmentObject(model.media)
             .environmentObject(model.notes)
@@ -97,11 +101,6 @@ final class IslandWindowController {
         reposition()
         panel.orderFrontRegardless()
         installMonitors()
-
-        NotificationCenter.default.publisher(for: NSApplication.didChangeScreenParametersNotification)
-            .receive(on: RunLoop.main)
-            .sink { [weak self] _ in self?.reposition() }
-            .store(in: &bag)
 
         settings.$showInFullScreen
             .receive(on: RunLoop.main)
@@ -125,12 +124,26 @@ final class IslandWindowController {
 
     // MARK: - Placement
 
-    private func targetScreen() -> NSScreen? {
-        NSScreen.screens.first(where: { $0.notchSize != nil }) ?? NSScreen.screens.first ?? NSScreen.main
+    /// Removes the island from screen and stops every monitor.
+    func close() {
+        monitors.forEach { NSEvent.removeMonitor($0) }
+        monitors.removeAll()
+        safetyTimer?.invalidate()
+        safetyTimer = nil
+        expandWork?.cancel()
+        collapseWork?.cancel()
+        bag.removeAll()
+        state.bag.removeAll()
+        panel.orderOut(nil)
+        panel.close()
+    }
+
+    /// True when the pointer is on this island's display.
+    var hasPointer: Bool {
+        screen.frame.contains(NSEvent.mouseLocation)
     }
 
     private func reposition() {
-        guard let screen = targetScreen() else { return }
         let frame = screen.frame
         let size = Self.canvas
         panel.setFrame(

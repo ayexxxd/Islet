@@ -210,17 +210,67 @@ enum QuickActions {
         try? process.run()
     }
 
-    static func startScreenSaver() {
-        let url = URL(fileURLWithPath: "/System/Library/CoreServices/ScreenSaverEngine.app")
-        NSWorkspace.shared.openApplication(at: url, configuration: NSWorkspace.OpenConfiguration(), completionHandler: nil)
+    /// Opens a custom link in its default app. Plain addresses get https in front.
+    static func open(_ link: CustomLink) {
+        guard let url = link.resolvedURL else { return }
+        NSWorkspace.shared.open(url)
     }
 
-    /// Flips light and dark appearance. macOS asks once to let Islet control System Events.
-    static func toggleDarkMode() {
-        let script = "tell application \"System Events\" to tell appearance preferences to set dark mode to not dark mode"
-        DispatchQueue.global(qos: .userInitiated).async {
-            var error: NSDictionary?
-            NSAppleScript(source: script)?.executeAndReturnError(&error)
+    static func openDisplaySettings() {
+        if let url = URL(string: "x-apple.systempreferences:com.apple.Displays-Settings.extension") {
+            NSWorkspace.shared.open(url)
         }
+    }
+}
+
+// MARK: - Displays
+
+/// Tracks connected displays and switches between mirroring and extending.
+final class DisplayManager: ObservableObject {
+    @Published private(set) var displayCount = 1
+    @Published private(set) var isMirroring = false
+
+    private var observer: NSObjectProtocol?
+
+    init() {
+        refresh()
+        observer = NotificationCenter.default.addObserver(
+            forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            self?.refresh()
+        }
+    }
+
+    /// More than one display is plugged in, mirrored or not.
+    var hasExternalDisplay: Bool { displayCount > 1 }
+
+    func refresh() {
+        displayCount = Self.onlineDisplays().count
+        isMirroring = CGDisplayIsInMirrorSet(CGMainDisplayID()) != 0
+    }
+
+    /// Mirror every display to the main one, or split them back into an extended desktop.
+    func setMirroring(_ mirror: Bool) {
+        let main = CGMainDisplayID()
+        let others = Self.onlineDisplays().filter { $0 != main }
+        guard !others.isEmpty else { return }
+
+        var config: CGDisplayConfigRef?
+        guard CGBeginDisplayConfiguration(&config) == .success else { return }
+        for display in others {
+            _ = CGConfigureDisplayMirrorOfDisplay(config, display, mirror ? main : CGDirectDisplayID(0))
+        }
+        if CGCompleteDisplayConfiguration(config, .permanently) != .success {
+            _ = CGCancelDisplayConfiguration(config)
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in self?.refresh() }
+    }
+
+    private static func onlineDisplays() -> [CGDirectDisplayID] {
+        var count: UInt32 = 0
+        guard CGGetOnlineDisplayList(0, nil, &count) == .success, count > 0 else { return [] }
+        var displays = [CGDirectDisplayID](repeating: 0, count: Int(count))
+        guard CGGetOnlineDisplayList(count, &displays, &count) == .success else { return [] }
+        return Array(displays.prefix(Int(count)))
     }
 }

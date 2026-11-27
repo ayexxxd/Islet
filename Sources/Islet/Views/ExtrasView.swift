@@ -16,7 +16,7 @@ struct ExtrasView: View {
             }
             if settings.quickActionsEnabled {
                 ActionsCard()
-                    .frame(width: settings.calendarEnabled || settings.mirrorEnabled ? 136 : nil)
+                    .frame(width: settings.calendarEnabled || settings.mirrorEnabled ? 150 : nil)
             }
         }
         .padding(.horizontal, 14)
@@ -146,21 +146,75 @@ struct MirrorCard: View {
 // MARK: - Quick actions
 
 struct ActionsCard: View {
+    @EnvironmentObject var displays: DisplayManager
     @EnvironmentObject var settings: AppSettings
+    @EnvironmentObject var media: MediaController
+
+    private var accent: Color { settings.accent(artworkTint: media.tint) }
+    private let rowHeight: CGFloat = 26
 
     var body: some View {
         Card(title: "Actions") {
             EmptyView()
         } content: {
-            VStack(spacing: 5) {
-                if settings.passwordsEnabled {
-                    actionButton("key.fill", "Passwords") { QuickActions.openPasswords() }
+            ScrollView(.vertical, showsIndicators: false) {
+                VStack(spacing: 5) {
+                    actionButton("moon.fill", "Sleep display") { QuickActions.sleepDisplay() }
+                    if displays.hasExternalDisplay {
+                        displayModePicker
+                            .frame(height: rowHeight)
+                            .transition(.opacity)
+                    }
+                    actionButton("display", "Displays") { QuickActions.openDisplaySettings() }
+                    ForEach(settings.customLinks.filter(\.isValid)) { link in
+                        actionButton("link", link.displayTitle) { QuickActions.open(link) }
+                            .help(link.resolvedURL?.absoluteString ?? "")
+                            .transition(.opacity)
+                    }
                 }
-                actionButton("moon.fill", "Sleep display") { QuickActions.sleepDisplay() }
-                actionButton("circle.lefthalf.filled", "Dark mode") { QuickActions.toggleDarkMode() }
-                actionButton("tv", "Screen saver") { QuickActions.startScreenSaver() }
+            }
+            .animation(.easeOut(duration: 0.2), value: displays.hasExternalDisplay)
+            .animation(.easeOut(duration: 0.2), value: settings.customLinks)
+        }
+    }
+
+    /// Extend or mirror, shown only while another display is connected.
+    private var displayModePicker: some View {
+        HStack(spacing: 3) {
+            modeButton("rectangle.split.2x1", "Extend", isOn: !displays.isMirroring) {
+                displays.setMirroring(false)
+            }
+            modeButton("rectangle.on.rectangle", "Mirror", isOn: displays.isMirroring) {
+                displays.setMirroring(true)
             }
         }
+        .padding(2)
+        .frame(maxWidth: .infinity)
+        .background(
+            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                .fill(Color.white.opacity(0.08))
+        )
+    }
+
+    private func modeButton(_ symbol: String, _ title: String, isOn: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 3) {
+                Image(systemName: symbol)
+                    .font(.system(size: 9, weight: .semibold))
+                Text(title)
+                    .font(.system(size: 10, weight: .semibold))
+                    .lineLimit(1)
+            }
+            .foregroundColor(isOn ? .black : Color.white.opacity(0.75))
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(
+                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                    .fill(isOn ? accent : Color.clear)
+            )
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(IslandButtonStyle())
+        .help(title == "Mirror" ? "Show the same picture on every display" : "Use each display as separate space")
     }
 
     private func actionButton(_ symbol: String, _ title: String, action: @escaping () -> Void) -> some View {
@@ -176,7 +230,8 @@ struct ActionsCard: View {
             }
             .foregroundColor(Color.white.opacity(0.85))
             .padding(.horizontal, 8)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .frame(maxWidth: .infinity)
+            .frame(height: rowHeight)
             .background(
                 RoundedRectangle(cornerRadius: 8, style: .continuous)
                     .fill(Color.white.opacity(0.08))

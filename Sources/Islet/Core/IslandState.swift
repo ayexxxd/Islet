@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import SwiftUI
 
 enum IslandTab: String, CaseIterable, Identifiable {
@@ -46,6 +47,7 @@ final class IslandState: ObservableObject {
     static let toastHeight: CGFloat = 30
 
     let settings: AppSettings
+    var bag = Set<AnyCancellable>()
     private var toastWork: DispatchWorkItem?
 
     init(settings: AppSettings) {

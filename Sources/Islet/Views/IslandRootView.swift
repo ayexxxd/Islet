@@ -239,7 +239,7 @@ struct ExpandedView: View {
                         size: 10,
                         isOn: keepAwake.isOn,
                         tint: accent,
-                        help: "Keep display awake"
+                        help: "Keep awake. Stops your Mac and display from sleeping"
                     ) {
                         keepAwake.toggle()
                     }

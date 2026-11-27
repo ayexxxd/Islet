@@ -76,6 +76,12 @@ struct SettingsView: View {
                 Toggle("Calendar", isOn: $settings.calendarEnabled)
                 Toggle("Camera mirror", isOn: $settings.mirrorEnabled)
                 Toggle("Quick actions", isOn: $settings.quickActionsEnabled)
+                if settings.quickActionsEnabled {
+                    Text("Sleep display, display settings, extend or mirror when another monitor is connected, and your own links.")
+                        .font(.caption)
+                        .foregroundColor(.secondary)
+                        .padding(.leading, 16)
+                }
                 Toggle("Passwords shortcut", isOn: $settings.passwordsEnabled)
                 if settings.passwordsEnabled {
                     Text("Adds a key button to the island header that opens Apple's Passwords app.")
@@ -84,6 +90,12 @@ struct SettingsView: View {
                         .padding(.leading, 16)
                 }
                 Toggle("Keep awake button", isOn: $settings.keepAwakeEnabled)
+                if settings.keepAwakeEnabled {
+                    Text("The coffee cup in the header. While it is filled, your Mac and its display will not go to sleep on their own.")
+                        .font(.caption)
+                        .foregroundColor(.secondary)
+                        .padding(.leading, 16)
+                }
                 Toggle("Pin button", isOn: $settings.pinButtonEnabled)
             } header: {
                 Text("Features")
@@ -99,6 +111,36 @@ struct SettingsView: View {
                     .font(.caption)
                     .foregroundColor(.secondary)
                 Button("Reset size") { settings.resetLayout() }
+            }
+
+            if settings.quickActionsEnabled {
+                Section {
+                    ForEach($settings.customLinks) { $link in
+                        HStack(spacing: 6) {
+                            TextField("Name", text: $link.title)
+                                .frame(width: 110)
+                            TextField("Address, like github.com", text: $link.address)
+                            Image(systemName: link.address.isEmpty || link.isValid ? "checkmark.circle" : "exclamationmark.triangle")
+                                .foregroundColor(link.address.isEmpty ? .clear : (link.isValid ? .green : .orange))
+                            Button(action: { removeLink(link.id) }) {
+                                Image(systemName: "minus.circle.fill")
+                                    .foregroundColor(.secondary)
+                            }
+                            .buttonStyle(.plain)
+                            .help("Remove link")
+                        }
+                        .textFieldStyle(.roundedBorder)
+                    }
+                    if settings.customLinks.count < CustomLink.maxCount {
+                        Button("Add link") {
+                            settings.customLinks.append(CustomLink())
+                        }
+                    }
+                } header: {
+                    Text("Custom links")
+                } footer: {
+                    Text("Links show up in Quick actions. Websites, app links like spotify: or obsidian://, and file:// paths all work. Up to \(CustomLink.maxCount).")
+                }
             }
 
             Section("Shortcuts") {
@@ -151,6 +193,11 @@ struct SettingsView: View {
                         .foregroundColor(.red)
                 }
                 Toggle("Show menu bar icon", isOn: $settings.showMenuBarIcon)
+                Picker("Show the island on", selection: $settings.displayChoice) {
+                    ForEach(DisplayChoice.allCases) { choice in
+                        Text(choice.title).tag(choice)
+                    }
+                }
                 Toggle("Show over full screen apps", isOn: $settings.showInFullScreen)
                 Button("Quit Islet") { NSApp.terminate(nil) }
             }
@@ -158,6 +205,10 @@ struct SettingsView: View {
         .formStyle(.grouped)
         .animation(.easeInOut(duration: 0.2), value: settings.enabledTabs)
         .frame(width: 480, height: 680)
+    }
+
+    private func removeLink(_ id: UUID) {
+        settings.customLinks.removeAll { $0.id == id }
     }
 
     private func sizeSlider(_ title: String, value: Binding<Double>, range: ClosedRange<Double>, step: Double, signed: Bool = false) -> some View {

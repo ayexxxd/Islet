@@ -25,6 +25,51 @@ enum IslandMaterial: String, CaseIterable, Identifiable {
     var title: String { self == .glass ? "Liquid Glass" : "Solid black" }
 }
 
+/// A user defined shortcut shown in Quick actions.
+struct CustomLink: Identifiable, Codable, Equatable {
+    var id = UUID()
+    var title = ""
+    var address = ""
+
+    static let maxCount = 4
+
+    /// Accepts full URLs and app links like spotify: or file://,
+    /// and turns a plain "github.com" into https://github.com.
+    var resolvedURL: URL? {
+        let trimmed = address.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return nil }
+        if trimmed.contains("://") {
+            return URL(string: trimmed)
+        }
+        // Schemes without slashes, like spotify:track or mailto:me, but not
+        // a host with a port such as localhost:3000.
+        if let colon = trimmed.firstIndex(of: ":") {
+            let scheme = trimmed[..<colon]
+            let rest = trimmed[trimmed.index(after: colon)...]
+            let isPort = !rest.isEmpty && rest.allSatisfy(\.isNumber)
+            if !scheme.contains("."), !isPort, let url = URL(string: trimmed) {
+                return url
+            }
+        }
+        return URL(string: "https://" + trimmed)
+    }
+
+    var displayTitle: String {
+        let name = title.trimmingCharacters(in: .whitespaces)
+        if !name.isEmpty { return name }
+        return resolvedURL?.host ?? address
+    }
+
+    var isValid: Bool { resolvedURL != nil }
+}
+
+enum DisplayChoice: String, CaseIterable, Identifiable {
+    case all, main
+
+    var id: String { rawValue }
+    var title: String { self == .all ? "Every display" : "Main display only" }
+}
+
 enum AccentChoice: String, CaseIterable, Identifiable {
     case artwork, white, blue, purple, pink, orange, green
 
@@ -63,6 +108,7 @@ final class AppSettings: ObservableObject {
     @Published var clipboardEnabled: Bool { didSet { defaults.set(clipboardEnabled, forKey: "clipboardEnabled") } }
     @Published var clipboardLimit: Int { didSet { defaults.set(clipboardLimit, forKey: "clipboardLimit") } }
     @Published var showMenuBarIcon: Bool { didSet { defaults.set(showMenuBarIcon, forKey: "showMenuBarIcon") } }
+    @Published var displayChoice: DisplayChoice { didSet { defaults.set(displayChoice.rawValue, forKey: "displayChoice") } }
     @Published var showInFullScreen: Bool { didSet { defaults.set(showInFullScreen, forKey: "showInFullScreen") } }
     @Published var defaultTab: IslandTab { didSet { defaults.set(defaultTab.rawValue, forKey: "defaultTab") } }
     @Published var rememberLastTab: Bool { didSet { defaults.set(rememberLastTab, forKey: "rememberLastTab") } }
@@ -82,6 +128,13 @@ final class AppSettings: ObservableObject {
     @Published var calendarEnabled: Bool { didSet { defaults.set(calendarEnabled, forKey: "calendarEnabled") } }
     @Published var mirrorEnabled: Bool { didSet { defaults.set(mirrorEnabled, forKey: "mirrorEnabled") } }
     @Published var quickActionsEnabled: Bool { didSet { defaults.set(quickActionsEnabled, forKey: "quickActionsEnabled") } }
+    @Published var customLinks: [CustomLink] {
+        didSet {
+            if let data = try? JSONEncoder().encode(customLinks) {
+                defaults.set(data, forKey: "customLinks")
+            }
+        }
+    }
     @Published var keepAwakeEnabled: Bool { didSet { defaults.set(keepAwakeEnabled, forKey: "keepAwakeEnabled") } }
     @Published var pinButtonEnabled: Bool { didSet { defaults.set(pinButtonEnabled, forKey: "pinButtonEnabled") } }
     @Published var passwordsEnabled: Bool { didSet { defaults.set(passwordsEnabled, forKey: "passwordsEnabled") } }
@@ -108,6 +161,7 @@ final class AppSettings: ObservableObject {
         clipboardEnabled = d.object(forKey: "clipboardEnabled") as? Bool ?? true
         clipboardLimit = d.object(forKey: "clipboardLimit") as? Int ?? 12
         showMenuBarIcon = d.object(forKey: "showMenuBarIcon") as? Bool ?? true
+        displayChoice = DisplayChoice(rawValue: d.string(forKey: "displayChoice") ?? "") ?? .all
         showInFullScreen = d.object(forKey: "showInFullScreen") as? Bool ?? false
         defaultTab = IslandTab(rawValue: d.string(forKey: "defaultTab") ?? "") ?? .media
         rememberLastTab = d.object(forKey: "rememberLastTab") as? Bool ?? false
@@ -120,6 +174,12 @@ final class AppSettings: ObservableObject {
         calendarEnabled = d.object(forKey: "calendarEnabled") as? Bool ?? true
         mirrorEnabled = d.object(forKey: "mirrorEnabled") as? Bool ?? true
         quickActionsEnabled = d.object(forKey: "quickActionsEnabled") as? Bool ?? true
+        if let data = d.data(forKey: "customLinks"),
+           let saved = try? JSONDecoder().decode([CustomLink].self, from: data) {
+            customLinks = saved
+        } else {
+            customLinks = []
+        }
         keepAwakeEnabled = d.object(forKey: "keepAwakeEnabled") as? Bool ?? true
         pinButtonEnabled = d.object(forKey: "pinButtonEnabled") as? Bool ?? true
         passwordsEnabled = d.object(forKey: "passwordsEnabled") as? Bool ?? true

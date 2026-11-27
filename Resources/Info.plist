@@ -8,6 +8,8 @@
     <string>Islet</string>
     <key>CFBundleExecutable</key>
     <string>Islet</string>
+    <key>CFBundleIconFile</key>
+    <string>AppIcon</string>
     <key>CFBundleIdentifier</key>
     <string>com.alex.islet</string>
     <key>CFBundlePackageType</key>
@@ -29,6 +31,6 @@
     <key>NSCameraUsageDescription</key>
     <string>Islet uses the camera only for the mirror, and only while you switch it on.</string>
     <key>NSAppleEventsUsageDescription</key>
-    <string>Islet reads what is playing in Spotify and Music, sends playback commands, and toggles dark mode when you ask.</string>
+    <string>Islet reads what is playing in Spotify and Music and sends playback commands.</string>
 </dict>
 </plist>
