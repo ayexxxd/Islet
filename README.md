@@ -2,7 +2,7 @@
 
 <img src="Resources/AppIcon-1024.png" width="128" alt="Islet icon">
 
-A Dynamic Island for the Mac notch, written in Swift and SwiftUI. No dependencies.
+A Dynamic Island for the Mac notch, written in Swift and SwiftUI.
 
 ## Build and run
 
